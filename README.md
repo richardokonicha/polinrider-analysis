@@ -32,7 +32,7 @@
 
 **You do not need to build or run the code to be infected.** Cloning alone runs nothing, but *opening* an infected repository in a VS Code–family editor and trusting the workspace ("Yes, I trust the authors") is enough to trigger execution through an auto-run task.
 
-**Impact:** a joint government advisory on the wider Contagious Interview operation reports at least 30,000 infected devices in 100+ countries, 7,000+ crypto wallets drained or their credentials stolen, at least ¥1.7B (~$10.7M) moved, and Japan's first dismantled North Korean "laptop farm" ([DC3 advisory](https://content.govdelivery.com/accounts/USDODDC3/bulletins/42b69c9), [Forbes](https://www.forbes.com/sites/boazsobrado/2026/09/19/north-korea-shock-fake-job-interviews-drain-107m-from-7000-wallets/)). For PolinRider specifically, researchers count more than 7,600 poisoned GitHub repositories ([CSA](https://labs.cloudsecurityalliance.org/research/csa-research-note-polinrider-github-repo-poisoning-20261129/)), and the campaign has spread from npm to Go, Packagist and PyPI ([OpenSourceMalware](https://opensourcemalware.com/blog/polinrider-jumps-the-fence)). In one case study covered below, 95+ repositories were compromised from a single victim's GitHub account.
+**Impact:** a joint government advisory on the wider Contagious Interview operation reports at least 30,000 infected devices in 100+ countries, 7,000+ crypto wallets drained or their credentials stolen, at least ¥1.7B (~$10.7M) moved, and Japan's first dismantled North Korean "laptop farm" ([DC3 advisory](https://content.govdelivery.com/accounts/USDODDC3/bulletins/42b69c9), [Forbes](https://www.forbes.com/sites/boazsobrado/2026/09/19/north-korea-shock-fake-job-interviews-drain-107m-from-7000-wallets/)). For PolinRider specifically, researchers count more than 7,600 poisoned GitHub repositories ([CSA](https://labs.cloudsecurityalliance.org/research/csa-research-note-polinrider-github-repo-poisoning-20261129/)), and the campaign has spread from npm to Go, Packagist and PyPI ([OpenSourceMalware](https://opensourcemalware.com/blog/polinrider-jumps-the-fence)). In one case study (see §8.4), 95+ repositories were compromised from a single victim's GitHub account.
 
 ---
 
@@ -155,7 +155,7 @@ The payload uses multiple layers of obfuscation:
 2. **Global variable injection:** `global['!']`, `global['_V']`, `global['m']`, `global['r']` — storing state and `require` in global variables to avoid local scope detection.
 3. **Meaningless identifiers and marker strings:** identifiers such as `_$_1e42` and `_t_t`, and version-like string markers such as `'A4-1928'`, `'A10-010'`, `'A10-2340'`.
 4. **XOR encryption:** payload encrypted with keys like `2[gWfGj;<:-93Z^C` and `m6:tTh^D)cBz?NM]`, decrypted at runtime.
-5. **Blockchain C2:** commands fetched from TRON and BSC (censorship-resistant, can't be taken down), decrypted in memory, never written to disk.
+5. **Blockchain C2:** attacker data is read from public blockchains (TRON and BSC, with Aptos and Ethereum in some samples), which are hard to take down; it is decrypted in memory and never written to disk.
 6. **`createRequire` trick:** `import { createRequire } from 'module'` + `const require = createRequire(import.meta.url)` — lets ESM config files use `require()` to load malicious modules. (Legitimate code uses this too; see §6.1.)
 7. **`eval()` execution:** the fetched payload is `eval()`ed in memory.
 8. **Fileless second stage:** the real payload never touches disk. Only the loader (a few KB of obfuscated JS) is in the repo; the actual malware is fetched at runtime.
@@ -576,7 +576,7 @@ For large-scale cleanup, the effective approach is:
 
 ## 13. Conclusion
 
-PolinRider/Contagious Interview is a sophisticated, state-sponsored supply-chain attack that exploits the trust developers place in their tools and repositories. Its fileless, blockchain-C2 second stage makes it exceptionally hard to detect with traditional antivirus. Its repository-propagation mechanism turns every infected developer into a distribution vector, creating a cascading supply-chain compromise.
+PolinRider, assessed as part of North Korea's Contagious Interview operation, is a sophisticated supply-chain attack that exploits the trust developers place in their tools and repositories. Its fileless, blockchain-C2 second stage makes it exceptionally hard to detect with traditional antivirus. Its repository-propagation mechanism turns every infected developer into a distribution vector, creating a cascading supply-chain compromise.
 
 **Key takeaways:**
 1. **Opening and trusting a repo in an editor can infect you** — `.vscode/tasks.json` with `runOn: folderOpen` needs no build or run. Keep unfamiliar repos in Restricted Mode.
