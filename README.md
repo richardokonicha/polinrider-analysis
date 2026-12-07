@@ -117,7 +117,7 @@ The malware may replace or wrap the `node` binary itself. Official nodejs.org ma
 - **SSH keys:** `~/.ssh/*`
 
 ### 5.2 Crypto Assets
-- Crypto wallet keystores and seed phrases (scale: see [§8.4](#84-real-world-scale))
+- Crypto wallet keystores and seed phrases (scale: see [§8.4](#84-scale))
 
 ### 5.3 Source Code and Data
 - Full repository contents (source, configs, secrets)
@@ -227,7 +227,7 @@ Attacker → Fake job interview → Victim clones repo → Opens and trusts it i
 - **Org-wide spread:** If one member of an org is infected, the worm spreads to all repos in all orgs the victim has write access to.
 - **CI/CD compromise:** Stolen deployment-platform tokens can give the attacker another path to push code without an interactive GitHub login (see §6.3).
 
-### 8.4 Real-World Scale
+### 8.4 Scale
 
 Campaign-wide figures for the Contagious Interview operation, from the September 2026 joint advisory ([DC3](https://content.govdelivery.com/accounts/USDODDC3/bulletins/42b69c9), [Forbes](https://www.forbes.com/sites/boazsobrado/2026/09/19/north-korea-shock-fake-job-interviews-drain-107m-from-7000-wallets/)):
 
