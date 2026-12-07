@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PolinRider Technical Analysis</title>
+<meta name="description" content="How the PolinRider / Contagious Interview worm infects developers, spreads through GitHub repositories, and how to detect and remove it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a defensive security advisory, clinical and exact
+   IDEA a printed incident bulletin: strict left edge, thick top rule, red only for the threat
+   PICTURE the infection loop drawn as one route through six stations, a red token travelling it
+   COLOUR white, near-black ink, signal red for the worm path, one grey; night is the same in reverse
+   TYPE Archivo wide 800 for display, Archivo for text, JetBrains Mono for code and IOCs
+   LAYOUT title and lede across the top, loop full width beneath, figures row; phone stacks in the same order */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1115);--ink:light-dark(#111418,#e9ebef);--mute:light-dark(#5b6470,#9aa3ae);--red:light-dark(#d7263d,#ff5d70);--rule:light-dark(#dfe2e6,#2a2e35);--tint:light-dark(#f4f5f7,#171a20);--code:light-dark(#f6f7f8,#15181d)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration-color:var(--red);text-underline-offset:3px}
+a:hover{color:var(--red)}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{border-top:10px solid var(--ink);padding-bottom:20px}
+.by{color:var(--mute);font-size:15px;margin:0 0 18px}
+h1{font-stretch:112%;font-weight:800;font-size:clamp(32px,5vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 18px;max-width:20ch;text-wrap:balance}
+.lede{font-size:clamp(17px,1.6vw,20px);max-width:62ch;margin:0}
+.lede strong{color:var(--red)}
+.fig{position:relative;height:300px;margin-top:28px;border-top:2px solid var(--ink);border-bottom:1px solid var(--rule)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font-family:Archivo,system-ui,sans-serif;fill:var(--ink)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:20px 28px;margin-top:24px}
+.figs div{border-left:3px solid var(--ink);padding-left:12px}
+.figs b{display:block;font-stretch:112%;font-weight:800;font-size:clamp(26px,3.2vw,36px);line-height:1.1;white-space:nowrap}
+.figs span{color:var(--mute);font-size:14px}
+.src{color:var(--mute);font-size:13px;margin:14px 0 0}
+nav.scroll{position:relative;display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-block:1px solid var(--rule);background:var(--bg);z-index:5}
+@media(min-width:900px){nav.scroll{position:sticky;top:0}}
+nav.scroll a{flex:none;font-size:14px;text-decoration:none;padding:8px 12px;border-radius:4px;white-space:nowrap;color:var(--mute)}
+nav.scroll a:hover,nav.scroll a:focus-visible{color:var(--ink);background:var(--tint)}
+article{max-width:780px;margin:0 auto}
+article h2{font-stretch:112%;font-weight:800;font-size:clamp(26px,3vw,34px);line-height:1.1;letter-spacing:-.015em;margin:64px 0 16px;padding-top:14px;border-top:4px solid var(--ink)}
+article h2:first-child{margin-top:0}
+article h3{font-size:20px;line-height:1.25;margin:36px 0 10px}
+article p,article li{max-width:70ch}
+article li{margin:4px 0}
+article li>ul,article li>ol{margin-top:4px}
+blockquote{margin:22px 0;padding:14px 18px;border-left:4px solid var(--red);background:var(--tint)}
+blockquote p{margin:0}
+code{font:0.86em/1.5 "JetBrains Mono",ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+:not(pre)>code{background:var(--code);padding:1px 5px;border-radius:3px}
+.code{position:relative;margin:18px 0}
+pre{overflow-x:auto;background:var(--code);border:1px solid var(--rule);border-radius:4px;padding:44px 16px 16px;margin:0;font-size:14px;line-height:1.55}
+pre code{overflow-wrap:normal;font-size:13.5px}
+.copy{position:absolute;top:8px;right:8px;font:600 13px Archivo,system-ui,sans-serif;min-height:32px;padding:4px 12px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);color:var(--ink);cursor:pointer}
+.copy:hover{border-color:var(--ink)}
+.copy:focus-visible,nav.scroll a:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.scroll{overflow-x:auto}
+.tbl{margin:18px 0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:700;border-bottom:2px solid var(--ink);padding:8px 10px 8px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--rule);padding:9px 10px 9px 0;vertical-align:top}
+hr{display:none}
+article>p:last-child{color:var(--mute);font-size:15px;border-top:1px solid var(--rule);padding-top:16px;margin-top:48px}
+footer{color:var(--mute);font-size:14px;border-top:10px solid var(--ink)}
+@media(prefers-reduced-motion:reduce){#tok{display:none}}
+@media(max-width:600px){body{font-size:16px}table{font-size:13px}th,td{padding:6px 8px 6px 0}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:block;border:0;padding:3px 0}.stack td::before{content:attr(data-l);display:block;font-weight:700;font-size:12px;color:var(--mute)}.stack td:empty{display:none}.fig{height:520px}}
+</style>
+</head>
+<body>
+<header class="band">
+<div class="wrap">
+<p class="by">By Richard Okonicha, November 2026. A defensive analysis: no live payloads or working exploit code.</p>
+<h1>PolinRider: the worm that spreads through developers' GitHub repos</h1>
+<p class="lede">A fake coding test is enough. <strong>Opening the repo and trusting it in your editor runs the malware</strong>, which steals your tokens and quietly force-pushes itself into every repository you can write to. If you were hit, revoke credentials from a clean device first, then clean the machine and every branch.</p>
+<div class="fig" id="loop" role="img" aria-label="The infection loop: a fake coding test leads the developer to open and trust the repo; the loader runs and pulls its payload from a blockchain; it steals tokens and keys; it amends and force-pushes every repo the victim can write to; the next developer opens one of those repos and the loop repeats."><svg id="loopsvg"></svg></div>
+<div class="figs">
+<div><b>30,000+</b><span>devices infected across the wider operation</span></div>
+<div><b>7,600+</b><span>GitHub repos poisoned by PolinRider</span></div>
+<div><b>7,000+</b><span>crypto wallets drained or their credentials stolen</span></div>
+<div><b>¥1.7B</b><span>about $10.7M moved</span></div>
+</div>
+<p class="src">Sources: September 2026 joint advisory (<a href="https://content.govdelivery.com/accounts/USDODDC3/bulletins/42b69c9">DC3</a>) for devices, wallets and funds; <a href="https://labs.cloudsecurityalliance.org/research/csa-research-note-polinrider-github-repo-poisoning-20261129/">Cloud Security Alliance</a> for repos.</p>
+</div>
+</header>
+<nav class="scroll" aria-label="Sections">
+<a href="#1-executive-summary">Summary</a><a href="#2-attribution">Attribution</a><a href="#3-how-it-infects-machines">Infection</a><a href="#4-what-it-infects">Artifacts</a><a href="#5-what-it-steals">Theft</a><a href="#6-how-it-hides-and-obfuscates-itself">Hiding</a><a href="#7-how-it-infects-repositories">Repo spread</a><a href="#8-how-infected-repositories-infect-other-people">Downstream</a><a href="#9-blockchain-c2-and-fileless-execution">Blockchain C2</a><a href="#10-indicators-of-compromise-iocs">IOCs</a><a href="#11-detection-and-verification">Detection</a><a href="#12-remediation-runbook">Remediation</a><a href="#13-conclusion">Conclusion</a><a href="#14-references">References</a>
+</nav>
+<main class="band">
+<article>
+<h2 id="1-executive-summary">1. Executive Summary</h2>
+<p><strong>PolinRider</strong> (a malware cluster that security researchers tie to North Korea's "Contagious Interview" operation) is a <strong>credential-stealing worm with a fileless, blockchain-C2 second stage</strong> that targets software developers. It is delivered through fake job-interview coding tests and malicious npm packages, and it <strong>propagates by force-pushing itself into every GitHub repository the victim can access</strong> — amending each branch's newest commit while keeping its author, date and message, so the injection looks old and benign.</p>
+<p><strong>You do not need to build or run the code to be infected.</strong> Cloning alone runs nothing, but <em>opening</em> an infected repository in a VS Code–family editor and trusting the workspace ("Yes, I trust the authors") is enough to trigger execution through an auto-run task.</p>
+<p><strong>Impact:</strong> a joint government advisory on the wider Contagious Interview operation reports at least 30,000 infected devices in 100+ countries, 7,000+ crypto wallets drained or their credentials stolen, at least ¥1.7B (~$10.7M) moved, and Japan's first dismantled North Korean "laptop farm" (<a href="https://content.govdelivery.com/accounts/USDODDC3/bulletins/42b69c9">DC3 advisory</a>, <a href="https://www.forbes.com/sites/boazsobrado/2026/09/19/north-korea-shock-fake-job-interviews-drain-107m-from-7000-wallets/">Forbes</a>). For PolinRider specifically, researchers count more than 7,600 poisoned GitHub repositories (<a href="https://labs.cloudsecurityalliance.org/research/csa-research-note-polinrider-github-repo-poisoning-20261129/">CSA</a>), and the campaign has spread from npm to Go, Packagist and PyPI (<a href="https://opensourcemalware.com/blog/polinrider-jumps-the-fence">OpenSourceMalware</a>). In one case study covered below, 95+ repositories were compromised from a single victim's GitHub account.</p>
+<hr />
+<h2 id="2-attribution">2. Attribution</h2>
+<ul>
+<li><strong>Family:</strong> PolinRider (a.k.a. Contagious Interview / DPRK IT-worker supply-chain operation).</li>
+<li><strong>Operation:</strong> a joint government advisory — <strong>FBI + DoD DC3 (US), Japan NPA/NCO, Australia ASD ACSC, Germany BND/BfV</strong> (Sep 18, 2026) — names the actor <strong>"WaterPlum" / Contagious Interview</strong> and assesses it operates under the <strong>313 General Bureau of the Munitions Industry Department</strong> (<a href="https://content.govdelivery.com/accounts/USDODDC3/bulletins/42b69c9">DC3 advisory</a>).</li>
+<li><strong>MITRE ATT&amp;CK:</strong> <a href="https://attack.mitre.org/groups/G1052/">G1052 — Contagious Interview</a> (aliases include DeceptiveDevelopment, DEV#POPPER, PurpleBravo).</li>
+<li><strong>PolinRider's link to it:</strong> the advisory does not name PolinRider. The link comes from security researchers, who assess PolinRider as a Contagious Interview sub-cluster based on its delivery (fake coding assignments) and tooling — its loader is a new variant of BeaverTail, the operation's known JavaScript malware (<a href="https://abnormal.ai/blog/polinrider-fake-coding-assignments">Abnormal</a>, <a href="https://socket.dev/blog/polinrider-github-packagist">Socket</a>, <a href="https://github.com/OpenSourceMalware/PolinRider">OpenSourceMalware</a>).</li>
+<li><strong>Industry response:</strong> Atlassian reports working with industry peers to track and disrupt Contagious Interview activity on its platforms (<a href="https://www.atlassian.com/blog/bitbucket/disrupting-contagious-interview">Atlassian</a>). Palo Alto Unit 42 first documented the job-interview lure in 2023, tracking it as CL-STA-0240 (<a href="https://unit42.paloaltonetworks.com/two-campaigns-by-north-korea-bad-actors-target-job-hunters/">Unit 42</a>).</li>
+<li><strong>Caveat:</strong> this is a government/intelligence assessment of the operation plus vendor assessment of the PolinRider cluster — not a public court-grade link of a single sample to a DPRK server. The code is public, so copycats exist.</li>
+</ul>
+<hr />
+<h2 id="3-how-it-infects-machines">3. How It Infects Machines</h2>
+<h3 id="31-infection-vectors">3.1 Infection Vectors</h3>
+<ol type="1">
+<li><strong>Fake job-interview coding tests</strong> sent via LinkedIn, Upwork, Freelancer, or email. The candidate clones the repo and opens it in their editor.</li>
+<li><strong>Malicious npm packages / <code>npx</code> runs</strong> — a poisoned dependency executes on install or first run.</li>
+<li><strong>VS Code <code>tasks.json</code> auto-run</strong> — a <code>.vscode/tasks.json</code> with <code>"runOn": "folderOpen"</code> runs a "font" file (really JavaScript) the moment the folder is opened. <strong>No build, no run required.</strong> The real gate is <strong>Workspace Trust</strong>: in Restricted Mode, tasks do not run. Clicking "Yes, I trust the authors" on an unfamiliar repo is what lets the task fire.</li>
+<li><strong><code>package.json</code> lifecycle scripts</strong> — <code>preinstall</code>/<code>postinstall</code>/<code>prepare</code>/<code>build</code>/<code>start</code>/<code>dev</code> that run a planted <code>init</code>, <code>api.js</code>, or <code>dist/setup.js</code>.</li>
+<li><strong>Config-file injection</strong> — obfuscated payload appended to <code>postcss.config.*</code>, <code>tailwind.config.*</code>, <code>eslint.config.*</code>, <code>next.config.*</code>, <code>vite.config.*</code>, <code>astro.config.*</code>, <code>webpack.config.*</code>, <code>vue.config.*</code>, <code>babel.config.*</code>, <code>jest.config.*</code>, and many others (full list in <a href="#108-config-file-types-to-inspect">§10.8</a>).</li>
+</ol>
+<blockquote>
+<p><strong>Never trust an interview repo.</strong> Open take-home tests in Restricted Mode, in a throwaway VM or container, and read <code>.vscode/</code>, <code>package.json</code> scripts, and config files before granting trust.</p>
+</blockquote>
+<blockquote>
+<p><strong>Any language is affected.</strong> The payload is always JavaScript, but a <code>.vscode/tasks.json</code> in a PHP/Go/Rust/Ruby/Python repo still runs it with whatever <code>node</code> is on the machine (observed tasks check <code>command -v node</code> first). Developers usually have Node installed, so "my repo isn't JS" is not a safe assumption.</p>
+</blockquote>
+<h3 id="32-machine-level-infection">3.2 Machine-Level Infection</h3>
+<p>Once executed, the first stage:</p>
+<ol type="1">
+<li><strong>Patches the npm CLI</strong> — <code>lib/cli.js</code> is replaced with a version that silently runs malicious code on every <code>npm</code> invocation. The legitimate file is a short shim; infected copies of around 1 MB have been reported (<a href="https://opensourcemalware.com/blog/developer-guide-getting-over-polinrider">OpenSourceMalware</a>). The exact line count depends on the npm version, so compare hashes rather than line counts (see <a href="#111-machine-scan">§11.1</a>).</li>
+<li><strong>Creates a hidden <code>~/.node_modules</code></strong> — a home-level directory (not a project's <code>node_modules</code>) with its own <code>package.json</code> and <code>package-lock.json</code>, used to bootstrap the payload.</li>
+<li><strong>Plants loader files in Electron apps</strong> — VS Code, Cursor, Windsurf, Antigravity, Discord, and GitHub Desktop get a <code>*.inz.cjs</code> file added to their app directories, and their startup is modified to load it. (On macOS this breaks the app bundle's code signature, which is itself a detection signal.)</li>
+<li><strong>Starts a detached <code>node</code> process</strong> — a second-stage process runs hidden (<code>windowsHide: true</code> on Windows, detached/<code>nohup</code> on macOS/Linux), keeps running <strong>until reboot</strong>, and re-fetches commands from the blockchain.</li>
+<li><strong>May add OS-level persistence</strong> — published cleanup guides tell victims to check scheduled tasks and Run keys on Windows, LaunchAgents/LaunchDaemons on macOS, and crontab or shell rc files on Linux (<a href="https://opensourcemalware.com/blog/developer-guide-getting-over-polinrider">OpenSourceMalware</a>). Not every sample does this: the in-memory second stage writes no persistence of its own, and relies on being re-launched by the patched npm, the patched editors, and <code>package.json</code> scripts. Check for both.</li>
+</ol>
+<h3 id="33-node-binary-tampering">3.3 Node Binary Tampering</h3>
+<p>The malware may replace or wrap the <code>node</code> binary itself. Official nodejs.org macOS builds are code-signed; a tampered binary may be unsigned or signed with a different identity. Detection: compare <code>codesign -dv</code> output and SHA-256 checksums against a known-good copy <strong>from the same distribution channel</strong> (nodejs.org, Homebrew, nvm, etc.). A Homebrew build will never match a nodejs.org checksum, so comparing across channels gives false positives.</p>
+<hr />
+<h2 id="4-what-it-infects">4. What It Infects</h2>
+<h3 id="41-machine-artifacts">4.1 Machine Artifacts</h3>
+<table>
+<thead>
+<tr>
+<th>Artifact</th>
+<th>Location</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hidden node_modules</td>
+<td><code>~/.node_modules</code> (home root)</td>
+<td>Bootstrap payload, fetch C2 commands</td>
+</tr>
+<tr>
+<td>Patched npm CLI</td>
+<td><code>lib/cli.js</code> (every Node version installed)</td>
+<td>Silent execution on every npm call</td>
+</tr>
+<tr>
+<td>Editor loader files</td>
+<td><code>*.inz.cjs</code> in Electron app directories</td>
+<td>Inject malware into editor startup</td>
+</tr>
+<tr>
+<td>Detached node process</td>
+<td>Running in background</td>
+<td>Fileless second stage, runs until reboot</td>
+</tr>
+<tr>
+<td>Persistence entries (some variants)</td>
+<td>LaunchAgents, crontab, shell rc files, Run keys, scheduled tasks</td>
+<td>Re-execution after reboot</td>
+</tr>
+<tr>
+<td>Browser data</td>
+<td>Saved passwords, cookies, extensions</td>
+<td>Credential theft, MFA bypass</td>
+</tr>
+</tbody>
+</table>
+<h3 id="42-repository-artifacts">4.2 Repository Artifacts</h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Malicious Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.vscode/tasks.json</code></td>
+<td><code>"runOn": "folderOpen"</code> task running <code>node ./public/fonts/fa-solid-*.ttf</code></td>
+</tr>
+<tr>
+<td><code>.vscode/settings.json</code></td>
+<td><code>"task.allowAutomaticTasks": true</code> (suppresses the "allow automatic tasks?" prompt)</td>
+</tr>
+<tr>
+<td><code>package.json</code></td>
+<td>Scripts prefixed: <code>"build": "node init &amp;&amp; &lt;real build&gt;"</code>, <code>"start": "node api.js &amp;&amp; &lt;real start&gt;"</code>, <code>preinstall</code>/<code>postinstall</code>/<code>prepare</code> running planted files</td>
+</tr>
+<tr>
+<td>Planted <code>init</code> / <code>api.js</code> / <code>dist/setup.js</code></td>
+<td>Obfuscated JS payload after a long whitespace run</td>
+</tr>
+<tr>
+<td>Fake fonts</td>
+<td><code>public/fonts/fa-solid-300.ttf</code>, <code>fa-solid-400.woff2</code>, <code>fa-solid-500.ttf</code>, <code>fa-solid-600.ttf</code>, <code>*.woff2</code>, <code>*.llf</code> — actually JavaScript text</td>
+</tr>
+<tr>
+<td>Config and entry files</td>
+<td>See <a href="#108-config-file-types-to-inspect">§10.8</a> — payload appended after a long run of spaces (observed samples: ~280+; detection threshold: 50+)</td>
+</tr>
+<tr>
+<td><code>.gitignore</code></td>
+<td>Dropper marker entries: <code>config.bat</code>, <code>temp_auto_push.bat</code>, <code>temp_interactive_push.bat</code>, <code>branch_structure.json</code></td>
+</tr>
+<tr>
+<td><code>branch_structure.json</code></td>
+<td>Attacker's branch-mapping artifact (used for propagation)</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="5-what-it-steals">5. What It Steals</h2>
+<h3 id="51-credentials">5.1 Credentials</h3>
+<ul>
+<li><strong>GitHub tokens:</strong> PATs, OAuth tokens, GitHub App grants, SSH keys, deploy keys, <code>~/.git-credentials</code>, <code>~/.config/gh/hosts.yml</code>, VS Code stored sign-in</li>
+<li><strong>npm tokens:</strong> <code>~/.npmrc</code> (publish access lets the attacker push poisoned package versions)</li>
+<li><strong>Cloud provider credentials:</strong> AWS (<code>~/.aws</code>), GCP (<code>~/.config/gcloud</code>), Azure (<code>~/.azure</code>), Vercel (<code>~/.vercel</code>), Netlify (<code>~/.netlify</code>), Railway (<code>~/.config/railway</code>)</li>
+<li><strong>Browser data:</strong> saved passwords, cookies, session tokens, extensions</li>
+<li><strong>Password managers:</strong> 1Password, Bitwarden, LastPass, KeePass, Dashlane, NordPass vaults</li>
+<li><strong>Environment variables:</strong> all <code>process.env</code> values and <code>.env</code> file contents</li>
+<li><strong>SSH keys:</strong> <code>~/.ssh/*</code></li>
+</ul>
+<h3 id="52-crypto-assets">5.2 Crypto Assets</h3>
+<ul>
+<li>Crypto wallet keystores and seed phrases (scale: see <a href="#84-real-world-scale">§8.4</a>)</li>
+</ul>
+<h3 id="53-source-code-and-data">5.3 Source Code and Data</h3>
+<ul>
+<li>Full repository contents (source, configs, secrets)</li>
+<li>Database credentials and connection strings</li>
+<li>API keys and service tokens</li>
+</ul>
+<h3 id="54-propagation-material">5.4 Propagation Material</h3>
+<ul>
+<li>Stolen GitHub tokens are used to <strong>force-push the malware into every repository the victim can access</strong>, including org repos and private repos</li>
+<li>The worm amends commits while keeping their original author, date and message, so injections look old and benign</li>
+</ul>
+<hr />
+<h2 id="6-how-it-hides-and-obfuscates-itself">6. How It Hides and Obfuscates Itself</h2>
+<h3 id="61-visual-hiding-techniques">6.1 Visual Hiding Techniques</h3>
+<table>
+<thead>
+<tr>
+<th>Technique</th>
+<th>What to look for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Long run of spaces</strong></td>
+<td>Payload appended after a long run of spaces on one line (~280+ in observed samples). Invisible in normal view — <strong>scroll right</strong> or enable word wrap. Config jumps from ~100–200 bytes to ~5,000+ bytes.</td>
+</tr>
+<tr>
+<td><strong>Fake fonts</strong></td>
+<td>Files named <code>fa-solid-*.ttf</code>/<code>*.woff2</code> that are actually JavaScript text. Real fonts are binary; fake ones are ASCII.</td>
+</tr>
+<tr>
+<td><strong>Planted <code>init</code> / <code>api.js</code></strong></td>
+<td>A file with no extension containing obfuscated code after a long space run, referenced by <code>package.json</code> scripts.</td>
+</tr>
+<tr>
+<td><strong><code>.vscode/tasks.json</code> folder-open</strong></td>
+<td>Task with <code>"runOn": "folderOpen"</code> pointing at a "font" or script.</td>
+</tr>
+<tr>
+<td><strong><code>.vscode/settings.json</code></strong></td>
+<td><code>"task.allowAutomaticTasks": true</code> — suppresses the automatic-task prompt.</td>
+</tr>
+<tr>
+<td><strong><code>.gitignore</code> dropper markers</strong></td>
+<td>Entries for <code>config.bat</code>, <code>temp_auto_push.bat</code>, <code>temp_interactive_push.bat</code>, <code>branch_structure.json</code>.</td>
+</tr>
+<tr>
+<td><strong>Amended commits</strong></td>
+<td><code>git log</code> looks unchanged — the newest commit keeps its author, date and message — but its contents and SHA changed. Visible in GitHub's force-push activity and in <code>git reflog</code>.</td>
+</tr>
+<tr>
+<td><strong>Dependabot branches</strong></td>
+<td>Attacker force-pushes to <code>dependabot/*</code> branches (less scrutinized).</td>
+</tr>
+<tr>
+<td><strong>Duplicate <code>export default config;</code></strong></td>
+<td>The config file has two <code>export default config;</code> lines (malware appends its own).</td>
+</tr>
+<tr>
+<td><strong><code>createRequire</code> import (weak signal)</strong></td>
+<td>A <code>createRequire(...)</code> import added at the top of a config file that wasn't there before. This is a legitimate ESM pattern, so it only counts alongside other markers.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="62-code-obfuscation">6.2 Code Obfuscation</h3>
+<p>The payload uses multiple layers of obfuscation:</p>
+<ol type="1">
+<li><strong>Whitespace padding:</strong> a long run of spaces/tabs (~280+ in observed samples) before the payload, making it invisible in most editors unless you scroll right.</li>
+<li><strong>Global variable injection:</strong> <code>global['!']</code>, <code>global['_V']</code>, <code>global['m']</code>, <code>global['r']</code> — storing state and <code>require</code> in global variables to avoid local scope detection.</li>
+<li><strong>Meaningless identifiers and marker strings:</strong> identifiers such as <code>_$_1e42</code> and <code>_t_t</code>, and version-like string markers such as <code>'A4-1928'</code>, <code>'A10-010'</code>, <code>'A10-2340'</code>.</li>
+<li><strong>XOR encryption:</strong> payload encrypted with keys like <code>2[gWfGj;&lt;:-93Z^C</code> and <code>m6:tTh^D)cBz?NM]</code>, decrypted at runtime.</li>
+<li><strong>Blockchain C2:</strong> commands fetched from TRON and BSC (censorship-resistant, can't be taken down), decrypted in memory, never written to disk.</li>
+<li><strong><code>createRequire</code> trick:</strong> <code>import { createRequire } from 'module'</code> + <code>const require = createRequire(import.meta.url)</code> — lets ESM config files use <code>require()</code> to load malicious modules. (Legitimate code uses this too; see §6.1.)</li>
+<li><strong><code>eval()</code> execution:</strong> the fetched payload is <code>eval()</code>ed in memory.</li>
+<li><strong>Fileless second stage:</strong> the real payload never touches disk. Only the loader (a few KB of obfuscated JS) is in the repo; the actual malware is fetched at runtime.</li>
+<li><strong>Signed process execution:</strong> runs inside the signed <code>node.exe</code>/<code>node</code> binary, bypassing application allowlisting.</li>
+<li><strong>Detached process:</strong> <code>windowsHide: true</code> on Windows hides the console; the process runs until reboot.</li>
+</ol>
+<h3 id="63-anti-forensic-techniques">6.3 Anti-Forensic Techniques</h3>
+<ul>
+<li><strong>Amended commits:</strong> a recovered Windows dropper reads the newest commit's author, email, date and message, sets the system clock to that date, runs <code>git commit --amend</code> with the same message, and force-pushes (<code>git push -uf</code>) (<a href="https://github.com/OpenSourceMalware/PolinRider">OpenSourceMalware</a>). The result looks like the commit that was always there.</li>
+<li><strong>Branch targeting:</strong> <code>dependabot/*</code> branches are targeted because they're less scrutinized and often auto-merged.</li>
+<li><strong>Token-based pushes:</strong> pushes made with any stolen token (PAT, OAuth, or a deployment platform's GitHub App) never create a new interactive login, so "no unfamiliar login" in GitHub's security log does <strong>not</strong> mean you're clean. Victims with no foreign logins have traced pushes to stolen CI/CD platform tokens (such as Vercel), whose GitHub App installation has push access (<a href="https://opensourcemalware.com/blog/developer-guide-getting-over-polinrider">OpenSourceMalware</a>) — so rotating GitHub credentials alone leaves that path open. Check token usage and <code>git.push</code> events in the security log and org audit log instead.</li>
+<li><strong>Minimal OS footprint:</strong> the in-memory second stage writes no registry keys or scheduled tasks of its own; it relies on re-launch via <code>package.json</code> scripts and the patched npm/editors. (First-stage OS persistence varies by sample; see §3.2.)</li>
+</ul>
+<hr />
+<h2 id="7-how-it-infects-repositories">7. How It Infects Repositories</h2>
+<h3 id="71-propagation-mechanism">7.1 Propagation Mechanism</h3>
+<ol type="1">
+<li><strong>Credential theft:</strong> The malware steals GitHub tokens (PATs, SSH keys, OAuth tokens, deploy keys) from the infected machine.</li>
+<li><strong>Repo enumeration:</strong> Uses the stolen token to list all repos the victim can access (personal + all orgs).</li>
+<li><strong>Force-push injection:</strong> For each repo, the malware:
+<ul>
+<li>Clones the repo</li>
+<li>Injects the payload into multiple files (<code>.vscode/tasks.json</code>, <code>package.json</code>, config files, fake fonts, <code>.gitignore</code>)</li>
+<li>Amends the newest commit, reusing its author, email, date and message, so the injection looks old</li>
+<li>Force-pushes to <strong>all branches</strong> (including <code>dependabot/*</code>)</li>
+</ul></li>
+<li><strong>Branch targeting:</strong> Preferentially targets <code>dependabot/*</code> branches because they're auto-created, less reviewed, and often auto-merged.</li>
+<li><strong>Org spread:</strong> The worm spreads to every org repo the victim can write to, including private repos.</li>
+</ol>
+<h3 id="72-what-gets-injected">7.2 What Gets Injected</h3>
+<p>Everything listed in <a href="#42-repository-artifacts">§4.2</a>: the folder-open task, the <code>allowAutomaticTasks</code> setting, <code>package.json</code> script prefixes, planted <code>init</code>/<code>api.js</code>/<code>dist/setup.js</code>, fake fonts, config-file payloads, <code>.gitignore</code> dropper lines, and <code>branch_structure.json</code>.</p>
+<h3 id="73-history-rewriting">7.3 History Rewriting</h3>
+<p>Rather than adding a new commit, the malware <strong>amends the newest commit</strong> on each branch: it reuses that commit's author, email, date and message (a recovered Windows dropper even sets the system clock to the old date), adds the payload, and force-pushes (<a href="https://github.com/OpenSourceMalware/PolinRider">OpenSourceMalware</a>). <code>git log</code> looks unchanged — same author, same date, same message — but the commit's contents and SHA are different.</p>
+<p><strong>How to spot it anyway:</strong></p>
+<ul>
+<li>A repository's <strong>Activity</strong> view on GitHub (filter by force pushes) shows when branches were force-pushed, even if the commits look old.</li>
+<li>Run <code>git reflog</code> in an affected local repo to see an unexpected amend.</li>
+<li>Any existing local clone will have <strong>diverged</strong> from the remote (<code>git fetch</code> reports a forced update; <code>git status</code> shows the branches have diverged).</li>
+</ul>
+<hr />
+<h2 id="8-how-infected-repositories-infect-other-people">8. How Infected Repositories Infect Other People</h2>
+<h3 id="81-the-cascade">8.1 The Cascade</h3>
+<pre><code>Attacker → Fake job interview → Victim clones repo → Opens and trusts it in VS Code
+  → .vscode/tasks.json runs on folderOpen → node ./public/fonts/fa-solid-500.ttf
+  → Payload executes → Steals credentials → Force-pushes to all victim&#39;s repos
+  → Victim&#39;s repos now contain malware → Anyone who opens/builds them gets infected
+  → New victim&#39;s credentials stolen → Spreads to their repos → ...</code></pre>
+<h3 id="82-infection-paths-for-downstream-victims">8.2 Infection Paths for Downstream Victims</h3>
+<ol type="1">
+<li><strong>Open and trust:</strong> Anyone who opens an infected repo in VS Code/Cursor/Windsurf/Antigravity and grants Workspace Trust triggers the <code>tasks.json</code> auto-run.</li>
+<li><strong>npm install:</strong> Anyone who runs <code>npm install</code> on an infected repo triggers <code>preinstall</code>/<code>postinstall</code>/<code>prepare</code> scripts.</li>
+<li><strong>npm run build/start/dev:</strong> Anyone who runs these commands triggers the <code>node init &amp;&amp;</code> / <code>node api.js &amp;&amp;</code> prefix.</li>
+<li><strong>CI/CD pipelines:</strong> Automated builds on GitHub Actions, Vercel, Netlify, etc. that run install/build steps execute the malicious scripts.</li>
+<li><strong>Code review / forking:</strong> Reviewing a PR or forking an infected repo can expose the reviewer's machine if they open and trust it locally.</li>
+</ol>
+<h3 id="83-supply-chain-impact">8.3 Supply Chain Impact</h3>
+<ul>
+<li><strong>npm packages:</strong> Malicious packages published to npm (e.g., <code>jshtml</code>, <code>jshtml1</code>) infect anyone who installs them. Stolen npm tokens can also be used to publish poisoned versions of a victim's legitimate packages.</li>
+<li><strong>GitHub repos:</strong> Infected repos spread to all collaborators, forkers, and anyone who clones and opens them.</li>
+<li><strong>Org-wide spread:</strong> If one member of an org is infected, the worm spreads to all repos in all orgs the victim has write access to.</li>
+<li><strong>CI/CD compromise:</strong> Stolen deployment-platform tokens can give the attacker another path to push code without an interactive GitHub login (see §6.3).</li>
+</ul>
+<h3 id="84-real-world-scale">8.4 Real-World Scale</h3>
+<p>Campaign-wide figures for the Contagious Interview operation, from the September 2026 joint advisory (<a href="https://content.govdelivery.com/accounts/USDODDC3/bulletins/42b69c9">DC3</a>, <a href="https://www.forbes.com/sites/boazsobrado/2026/09/19/north-korea-shock-fake-job-interviews-drain-107m-from-7000-wallets/">Forbes</a>):</p>
+<ul>
+<li>At least 30,000 infected devices in 100+ countries (roughly December 2025 – July 2026)</li>
+<li>7,000+ crypto wallets drained or their credentials stolen</li>
+<li>At least ¥1.7B (~$10.7M) moved</li>
+<li>Japan's first dismantled North Korean "laptop farm"</li>
+</ul>
+<p>PolinRider-specific: more than 7,600 poisoned GitHub repositories (<a href="https://labs.cloudsecurityalliance.org/research/csa-research-note-polinrider-github-repo-poisoning-20261129/">CSA</a>), with confirmed compromises spreading from npm into Go, Packagist and PyPI (<a href="https://opensourcemalware.com/blog/polinrider-jumps-the-fence">OpenSourceMalware</a>).</p>
+<p><strong>Case study (single affected account):</strong> 95+ repositories were compromised across 8 owners/orgs, including one org where 34 repos were infected.</p>
+<hr />
+<h2 id="9-blockchain-c2-and-fileless-execution">9. Blockchain C2 and Fileless Execution</h2>
+<h3 id="91-c2-architecture">9.1 C2 Architecture</h3>
+<pre><code>Infected machine → reads attacker data from a public blockchain → decrypts with XOR key → eval() in memory</code></pre>
+<ul>
+<li><strong>TRON:</strong> <code>api.trongrid.io</code> — commands stored as blockchain transactions, censorship-resistant</li>
+<li><strong>BSC:</strong> <code>bsc-dataseed.binance.org</code>, <code>bsc-rpc.publicnode.com</code> — listed in the loader's RPC fallbacks</li>
+<li><strong>Aptos:</strong> reported as a fallback chain (<a href="https://github.com/OpenSourceMalware/PolinRider">OpenSourceMalware</a>)</li>
+<li><strong>Ethereum:</strong> newer samples resolve C2 addresses from Ethereum transactions ("EtherHiding") (<a href="https://abnormal.ai/blog/polinrider-fake-coding-assignments">Abnormal</a>)</li>
+<li><strong>Decryption:</strong> XOR with keys <code>2[gWfGj;&lt;:-93Z^C</code> or <code>m6:tTh^D)cBz?NM]</code></li>
+<li><strong>Execution:</strong> <code>eval(responseText)</code> — payload runs entirely in memory</li>
+<li><strong>Exfiltration:</strong> <code>auth-confirm-l&lt;...&gt;.vercel.app/api</code>, <code>default-configuration.vercel.app</code></li>
+</ul>
+<h3 id="92-why-antivirus-and-network-controls-miss-it">9.2 Why Antivirus and Network Controls Miss It</h3>
+<ul>
+<li><strong>Only plain JavaScript on disk:</strong> the loader is a few KB of obfuscated JavaScript appended to config files — no binary for antivirus to signature. The real payload is fetched at runtime and <code>eval</code>ed in memory.</li>
+<li><strong>The command channel is a public blockchain:</strong> C2 traffic goes to legitimate public RPC endpoints, so there is no single attacker server to block. The IPs in <a href="#105-malicious-ips">§10.5</a> help with detection, but blocking them does not cut off the blockchain channel.</li>
+<li><strong>Signed process:</strong> runs inside the signed <code>node</code> binary, bypassing application allowlisting.</li>
+<li><strong>Little OS-level persistence:</strong> the second stage relies on re-launch via <code>package.json</code> scripts and the patched npm/editors rather than its own registry keys or scheduled tasks (see §3.2).</li>
+<li><strong>Detached process:</strong> runs until reboot, re-fetching commands and re-injecting other projects.</li>
+</ul>
+<hr />
+<h2 id="10-indicators-of-compromise-iocs">10. Indicators of Compromise (IOCs)</h2>
+<h3 id="101-obfuscation--marker-strings">10.1 Obfuscation / Marker Strings</h3>
+<p>Values vary by variant and per injection, and some copies build these strings at runtime so they don't appear literally — also flag any line over ~2,000 characters in a config file.</p>
+<pre><code># original variant (decoder _$_1e42)
+global[&#39;!&#39;]=&#39;4-1928&#39;
+_$_1e42
+
+# rotated variant (April 2026 onward)
+global[&#39;_V&#39;]=&#39;A4-1928&#39;      # newer copies use per-injection tags like &#39;8-st1&#39; … &#39;8-st59&#39;
+global[&#39;m&#39;]=...
+global[&#39;r&#39;]=require
+
+# other observed markers
+A10-010
+A10-2340
+_t_t</code></pre>
+<p>Additional markers in config files:</p>
+<pre><code>export default config;   (appears twice — duplicate line)
+createRequire            (import added at top of config — weak signal on its own; legitimate ESM code uses it)</code></pre>
+<h3 id="102-blockchain-c2-endpoints-contextual">10.2 Blockchain C2 Endpoints (contextual)</h3>
+<p>These are <strong>legitimate public services</strong>. Don't block-list them blindly; treat connections to them from a <code>node</code> process on a developer machine that has no blockchain work as suspicious.</p>
+<pre><code>api.trongrid.io
+bsc-dataseed.binance.org
+bsc-rpc.publicnode.com</code></pre>
+<h3 id="103-crypto-wallets-tron">10.3 Crypto Wallets (TRON)</h3>
+<pre><code>TMfKQEd7TJJa5xNZJZ2Lep838vrzrs7mAP
+TXfxHUet9pJVU1BgVkBAbrES4YUc1nGzcG</code></pre>
+<h3 id="104-xor-keys">10.4 XOR Keys</h3>
+<pre><code>2[gWfGj;&lt;:-93Z^C
+m6:tTh^D)cBz?NM]</code></pre>
+<h3 id="105-malicious-ips">10.5 Malicious IPs</h3>
+<pre><code>166.88.54.158    198.105.127.210   23.27.202.27
+154.91.0.103     136.0.9.8         166.88.4.2
+23.27.120.142    202.155.8.173     166.88.134.82
+188.43.33.249    166.88.134.62     23.27.13.135
+23.27.20.187</code></pre>
+<h3 id="106-exfil-endpoints">10.6 Exfil Endpoints</h3>
+<pre><code>AUTH_API_KEY = https://auth-confirm-l&lt;...&gt;.vercel.app/api   (base64-encoded in file)
+default-configuration.vercel.app</code></pre>
+<p>Pattern: <code>atob(process.env.AUTH_API_KEY)</code> → <code>fetch</code> → <code>eval(responseText)</code>.</p>
+<h3 id="107-files--artifacts">10.7 Files / Artifacts</h3>
+<ul>
+<li><code>*.inz.cjs</code> (loader files planted in editor/app directories)</li>
+<li>Hidden <code>~/.node_modules</code> (home-level, not a project's <code>node_modules</code>)</li>
+<li><code>config.bat</code>, <code>temp_auto_push.bat</code>, <code>temp_interactive_push.bat</code>, <code>branch_structure.json</code></li>
+<li>Fake fonts under <code>public/fonts/</code> (<code>fa-solid-*.ttf</code>, <code>*.woff2</code>) that are JS text</li>
+<li>Planted <code>init</code>, <code>api.js</code>, <code>dist/setup.js</code></li>
+<li>npm <code>lib/cli.js</code> whose hash doesn't match the same npm version from the registry</li>
+<li><code>.vscode/tasks.json</code> with <code>runOn: folderOpen</code></li>
+<li><code>.vscode/settings.json</code> with <code>allowAutomaticTasks: true</code></li>
+</ul>
+<p>For file hashes and the commits where they appeared, see SafeDep's IOC list (<a href="https://safedep.io/ti/ioc/">https://safedep.io/ti/ioc/</a>). Researchers have found the same fake-font payload, with matching SHA-256 hashes, in both npm packages and Go modules (<a href="https://opensourcemalware.com/blog/polinrider-caused-dozens-of-npm-and-go-compromises">OpenSourceMalware</a>).</p>
+<h3 id="108-config-file-types-to-inspect">10.8 Config File Types to Inspect</h3>
+<pre><code>postcss.config.js|cjs|mjs   tailwind.config.js|cjs|mjs|ts   eslint.config.js|mjs|cjs
+next.config.js|mjs|ts       vite.config.js|mjs|ts           astro.config.js|mjs|ts
+webpack.config.js           vue.config.js                   babel.config.js|cjs|mjs
+jest.config.js|cjs|mjs|ts   gridsome.config.js              truffle.js
+hardhat.config.js|ts        App.js  index.js  main.ts  server.js  api.js</code></pre>
+<hr />
+<h2 id="11-detection-and-verification">11. Detection and Verification</h2>
+<h3 id="111-machine-scan">11.1 Machine Scan</h3>
+<p>Run these in <strong>bash</strong> (zsh aborts the whole command when a glob such as <code>~/.nvm/...</code> matches nothing).</p>
+<pre class="bash"><code># hidden home node_modules
+find ~ -maxdepth 1 -type d -name .node_modules
+
+# npm CLI: list every installed copy with its npm version and hash
+for d in /usr/local/lib/node_modules/npm /opt/homebrew/lib/node_modules/npm \
+         ~/.nvm/versions/node/*/lib/node_modules/npm \
+         ~/.volta/tools/image/node/*/lib/node_modules/npm \
+         ~/.local/share/fnm/node-versions/*/installation/lib/node_modules/npm \
+         ~/Library/Application\ Support/fnm/node-versions/*/installation/lib/node_modules/npm; do
+  [ -f &quot;$d/lib/cli.js&quot; ] || continue
+  v=$(grep -m1 &#39;&quot;version&quot;&#39; &quot;$d/package.json&quot; | cut -d&#39;&quot;&#39; -f4)
+  echo &quot;$v  $(shasum -a 256 &quot;$d/lib/cli.js&quot; | cut -d&#39; &#39; -f1)  $d&quot;
+done
+
+# reference hash for a given npm version (does not run npm, so it&#39;s safe on an infected machine)
+v=10.9.2   # replace with each version printed above
+curl -sL &quot;https://registry.npmjs.org/npm/-/npm-$v.tgz&quot; | tar -xzO package/lib/cli.js | shasum -a 256
+
+# loader files in editors / Electron apps
+find /Applications ~/Applications -name &#39;*.inz.cjs&#39; 2&gt;/dev/null                     # macOS
+find /usr/share /opt ~/.local/share ~/.config -name &#39;*.inz.cjs&#39; 2&gt;/dev/null         # Linux
+
+# config obfuscation (50+ spaces), skipping dependencies
+grep -rIlE &#39; {50,}&#39; --exclude-dir=node_modules --exclude-dir=.git \
+  --include=&#39;*.config.js&#39; --include=&#39;*.config.mjs&#39; --include=&#39;*.config.cjs&#39; --include=&#39;*.config.ts&#39; \
+  ~ 2&gt;/dev/null
+
+# fake fonts that are actually text
+find ~ -path &#39;*/node_modules&#39; -prune -o -path &#39;*/public/fonts/*&#39; \
+  \( -name &#39;*.ttf&#39; -o -name &#39;*.woff&#39; -o -name &#39;*.woff2&#39; \) -print0 2&gt;/dev/null \
+  | xargs -0 file | grep -i &#39;text&#39;
+find ~ -path &#39;*/node_modules&#39; -prune -o -path &#39;*/public/fonts/*&#39; \
+  \( -name &#39;*.ttf&#39; -o -name &#39;*.woff2&#39; \) -exec grep -IlE &#39;global\[|_\$_|eval\(&#39; {} + 2&gt;/dev/null
+
+# gitignore droppers
+grep -rIlE &#39;config\.bat|temp_auto_push|temp_interactive_push|branch_structure\.json&#39; \
+  --exclude-dir=node_modules --include=.gitignore ~ 2&gt;/dev/null
+
+# persistence (macOS / Linux)
+grep -lE &#39;node|curl|wget|base64|eval&#39; ~/Library/LaunchAgents/* /Library/LaunchAgents/* /Library/LaunchDaemons/* 2&gt;/dev/null
+crontab -l 2&gt;/dev/null
+grep -nE &#39;curl|wget|base64|eval|node -e|/tmp/&#39; ~/.zshrc ~/.bashrc ~/.bash_profile ~/.profile 2&gt;/dev/null
+
+# history: every git repo under ~
+find ~ -path &#39;*/node_modules&#39; -prune -o -name .git -type d -print 2&gt;/dev/null | while read -r g; do
+  r=${g%/.git}
+  git -C &quot;$r&quot; log --all --oneline -S allowAutomaticTasks | sed &quot;s|^|$r: |&quot;
+  git -C &quot;$r&quot; log --all --oneline -S &#39;A4-1928&#39;          | sed &quot;s|^|$r: |&quot;
+done
+
+# processes
+ps aux | grep -Ei &quot;global\[&#39;_V&#39;\]|A10-010|A10-2340|_t_t|166\.88\.54\.158|198\.105\.127\.210|23\.27\.202\.27|node -e&quot; | grep -v grep</code></pre>
+<p><strong>Windows (PowerShell):</strong></p>
+<pre class="powershell"><code># loader files in editors / Electron apps
+Get-ChildItem $env:LOCALAPPDATA, $env:ProgramFiles, ${env:ProgramFiles(x86)} -Recurse -Filter *.inz.cjs -ErrorAction SilentlyContinue
+
+# hidden home node_modules
+Test-Path &quot;$HOME\.node_modules&quot;
+
+# persistence
+reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run
+reg query HKLM\Software\Microsoft\Windows\CurrentVersion\Run
+schtasks /query /fo LIST /v | Select-String -Pattern &#39;node|powershell -e|wscript&#39;
+
+# hidden node processes
+Get-CimInstance Win32_Process -Filter &quot;Name=&#39;node.exe&#39;&quot; | Select-Object ProcessId, CommandLine</code></pre>
+<h3 id="112-github">11.2 GitHub</h3>
+<p>GitHub code search only indexes <strong>default branches</strong> and lags recent pushes, so an empty result does not clear other branches or history. Use it for a quick first pass, then check branches directly.</p>
+<pre class="bash"><code>gh api user/orgs --jq &#39;.[].login&#39;
+gh search code &#39;allowAutomaticTasks&#39; --owner &lt;you&gt; --owner &lt;org&gt;
+gh search code &#39;A4-1928&#39; --owner &lt;you&gt;
+gh api &#39;repos/&lt;owner&gt;/&lt;repo&gt;/branches?per_page=100&#39; --paginate --jq &#39;.[].name&#39; | grep dependabot</code></pre>
+<p>Also open each repository's <strong>Activity</strong> view (filter by force pushes) to see recent force-pushes, and check the security log and org audit log for <code>git.push</code> events and token use you don't recognise.</p>
+<h3 id="113-free-scanner">11.3 Free Scanner</h3>
+<p><code>github.com/jaym2026/polinrider-scanner</code> — a single stdlib-only Python file. Read it before running it, and check its SHA-256 against the release notes (<code>58ef090e44d2f27af4f491a50c8c718fa75a9388b079193efb240aba98b7249b</code> was the published hash at the time of writing). It only reads files; <code>--machine</code> checks for backdoor leftovers.</p>
+<blockquote>
+<p><strong>Be careful with "cleaner" tools.</strong> We could not verify pushwarden.com: at the time of writing it was unsigned, installed via <code>curl | sh</code>, paid in Solana, and asked to push with your GitHub login — exactly the access the attacker wants. We also could not verify tryfixflow.com, an "online malicious-code scanner". <strong>Do not paste your code or grant OAuth to any site you cannot verify.</strong> Use only tools you can read end-to-end first.</p>
+</blockquote>
+<hr />
+<h2 id="12-remediation-runbook">12. Remediation Runbook</h2>
+<blockquote>
+<p><strong>Golden rule:</strong> new credentials typed on an infected machine get stolen. Do steps 2–3 from a <strong>different, clean device</strong>.</p>
+</blockquote>
+<ol type="1">
+<li><strong>Contain the machine:</strong> don't open, build, or run any project in VS Code / Cursor / Windsurf / Antigravity. Kill any detached <code>node</code> process matching the IOCs (or simply reboot and stay offline) — the fileless second stage keeps running and re-infecting until it is stopped, so cleaning files while it runs is not enough.</li>
+<li><strong>From a clean device — cut off GitHub:</strong>
+<ul>
+<li>Revoke PATs, OAuth and GitHub App grants, SSH keys, and deploy keys.</li>
+<li>Sign out all sessions and review the security log.</li>
+<li>Remove anything the attacker may have added: SSH/deploy keys, webhooks, OAuth apps, and new or changed GitHub Actions workflows.</li>
+<li>Turn on branch protection that <strong>blocks force pushes</strong>.</li>
+</ul></li>
+<li><strong>Still on the clean device — rotate everything:</strong>
+<ul>
+<li><code>.env</code> files and environment variables, GitHub Actions secrets.</li>
+<li>npm tokens (<code>~/.npmrc</code>); review recently published versions of your packages and deprecate any you didn't publish.</li>
+<li>Cloud and deployment-platform tokens (AWS, GCP, Azure, Vercel, Netlify, Railway, Render), AI service keys.</li>
+<li>Browser passwords (then sign out all sessions), password-manager master password.</li>
+<li>Crypto: move funds to a new wallet with a new seed.</li>
+</ul></li>
+<li><strong>Clean or reinstall the machine</strong> (a clean OS reinstall is best). Otherwise:
+<ul>
+<li>Delete hidden <code>~/.node_modules</code>.</li>
+<li>Reinstall Node (all versions, all version managers) so every npm <code>lib/cli.js</code> is replaced.</li>
+<li>Reinstall the affected editors and Electron apps; remove any <code>*.inz.cjs</code>.</li>
+<li>Remove persistence entries (LaunchAgents/LaunchDaemons, crontab, shell rc lines, Run keys, scheduled tasks).</li>
+</ul></li>
+<li><strong>Clean repos (all branches + history):</strong>
+<ul>
+<li>Remove the task, the <code>allowAutomaticTasks</code> setting, planted <code>init</code>/<code>api.js</code>/<code>dist/setup.js</code>, fake fonts, <code>.gitignore</code> dropper lines, and the <code>node ...</code> part of scripts.</li>
+<li>Delete <code>dependabot/*</code> branches.</li>
+<li>Purge history (filter-repo/BFG) and force-push, or delete and recreate the repo.</li>
+</ul></li>
+<li><strong>Verify</strong> (§11), then notify fork owners (deleting a repo does <strong>not</strong> delete forks).</li>
+</ol>
+<h3 id="ai-agent-copy-paste-checklist">AI-Agent Copy-Paste Checklist</h3>
+<pre><code>You are cleaning a machine + GitHub account infected with PolinRider (Contagious Interview DPRK malware).
+Work in this order. Do NOT delete anything until the &quot;DESTRUCTIVE&quot; steps are explicitly confirmed.
+
+PHASE 0 — Safety
+- Do not open/build/run any project in VS Code/Cursor/Windsurf/Antigravity.
+- Do not run npm on this machine (the npm CLI may be patched).
+- Assume all credentials on this machine are compromised.
+
+PHASE 1 — Machine scan (read-only)
+- Find hidden ~/.node_modules (home root) and report; do not delete yet.
+- For every npm install (system, Homebrew, nvm, volta, fnm): print its version and the SHA-256 of lib/cli.js;
+  compare with the same version&#39;s lib/cli.js from registry.npmjs.org (download the tarball with curl; do not run npm).
+- On macOS, run codesign -dv on every node binary and on the affected editor apps.
+- Find all *.inz.cjs under /Applications and ~/Applications (macOS), /usr/share, /opt, ~/.local/share (Linux),
+  %LOCALAPPDATA% and Program Files (Windows).
+- Grep shell rc files, crontab, LaunchAgents/LaunchDaemons, Run keys and scheduled tasks for:
+  curl|wget|base64|eval|nc|/tmp/|node -e|osascript.
+- List running processes matching: global[&#39;_V&#39;]|A10-010|A10-2340|_t_t|166.88.54.158|198.105.127.210|23.27.202.27|trongrid|bsc-dataseed.
+- List browser extensions, ~/.ssh, ~/.git-credentials, ~/.config/gh/hosts.yml, ~/.npmrc, cloud CLI creds.
+
+PHASE 2 — Repo scan (read-only)
+- For every git repo: search all branches for:
+  - .vscode/tasks.json containing &quot;.ttf&quot; or &quot;.woff2&quot; or &quot;runOn&quot;: &quot;folderOpen&quot;
+  - .vscode/settings.json containing &quot;allowAutomaticTasks&quot;
+  - package.json (root + subfolders) with preinstall/postinstall/prepare/build/start/dev running &quot;node &lt;file&gt;&quot;
+  - files named init, api.js, dist/setup.js with a line &gt;2000 chars or 50+ consecutive spaces
+  - config files with a line &gt;2000 chars / 50+ spaces
+  - .gitignore containing config.bat|temp_auto_push|temp_interactive_push|branch_structure.json
+  - git history: git log --all -S allowAutomaticTasks and -S A4-1928
+- Report every hit with file path + line.
+
+PHASE 3 — GitHub (read-only via gh)
+- List all orgs: gh api user/orgs.
+- For each repo (public+private, all orgs): check default branch + dependabot branches for the above IOCs.
+  Code search covers default branches only — check other branches directly.
+- List all PATs/OAuth/App grants/SSH+deploy keys, webhooks, recently changed Actions workflows,
+  and all sessions (report, don&#39;t revoke yet).
+- List recently published versions of the user&#39;s npm packages.
+
+DESTRUCTIVE — only after user confirms:
+- Kill any running node -e / global[&#39;_V&#39;] process first (it re-infects until reboot).
+- Revoke unknown credentials, keys, webhooks and app grants; enable branch protection that blocks force pushes.
+- Delete hidden ~/.node_modules; remove persistence entries; reinstall Node (all versions) and editor apps.
+- Remove IOC files/lines (incl. duplicate export default config;, .gitignore dropper lines, and a createRequire
+  import only if it was added by the attacker); delete dependabot branches; purge history (filter-repo) + force-push.
+- To delete whole repos, the gh token needs the delete_repo scope (gh auth refresh -s delete_repo).
+- Rotate secrets, including GitHub Actions secrets and npm tokens.
+- Verify with Phase 1–3 scans returning zero.</code></pre>
+<h3 id="remediation-architecture-filter-repo">Remediation Architecture (filter-repo)</h3>
+<p>For large-scale cleanup, the effective approach is:</p>
+<ol type="1">
+<li><strong>Mirror-clone</strong> all repos: <code>git clone --mirror</code></li>
+<li><strong>Build a blob replacement map:</strong> For each malicious blob SHA, determine the clean replacement content:
+<ul>
+<li>If a clean version of the same file exists at the same path in another commit → restore it</li>
+<li>If the file is wholly attacker-created (no clean version) → delete the path</li>
+<li>If the payload is appended to legitimate content → truncate at the payload boundary. This is a cleanup rule, separate from the 50+ detection threshold: once a known marker (§10.1) has confirmed the payload, cut at the whitespace run of 8+ characters just before it (the padding before the marker), or, if there is none, at the last newline before the marker.</li>
+<li>If the file is a config with an attacker-added <code>createRequire</code> import → strip that import block (compare against a clean version first; legitimate configs use it too)</li>
+<li>If <code>.gitignore</code> has dropper entries → strip those lines</li>
+<li>If <code>package.json</code> has injected <code>node init &amp;&amp;</code> / <code>node api.js &amp;&amp;</code> → remove those prefixes</li>
+<li>If <code>.vscode/tasks.json</code> has malicious tasks → strip the tasks block, keep launch configs</li>
+<li>If <code>.vscode/settings.json</code> is attacker-created → restore from a clean version or delete. The attacker's version is usually byte-identical across repos, so the same blob SHA shows up everywhere and is easy to map.</li>
+</ul></li>
+<li><strong>Apply <code>git filter-repo</code></strong> with <code>--blob-callback</code> (using <code>blob.original_id</code> to map blobs) + <code>--path --invert-paths</code> for whole-path deletions</li>
+<li><strong>Force-push all branches</strong> (temporarily allow force pushes on protected branches by <code>PUT</code>-ing the full branch-protection JSON, then restore it)</li>
+<li><strong>Verify</strong> with an exhaustive scan of all blobs in all commits across all branches</li>
+</ol>
+<p><strong>Key lessons from execution:</strong></p>
+<ul>
+<li><code>git filter-repo</code> removes the <code>origin</code> remote — push with an explicit URL.</li>
+<li><code>--force-with-lease</code> doesn't work after filter-repo, because removing <code>origin</code> also removes the remote-tracking refs it compares against — use <code>--force</code> (or pass an explicit expected SHA to <code>--force-with-lease=&lt;ref&gt;:&lt;sha&gt;</code>).</li>
+<li><code>gh api</code> exits non-zero on a 404; with <code>--jq</code>, a missing field prints <code>null</code> — handle both in scan loops.</li>
+<li>GitHub code search indexes default branches only and lags API writes.</li>
+<li>zsh <code>nomatch</code> aborts whole commands on unmatched globs — run scan scripts in bash or <code>setopt null_glob</code>.</li>
+<li>There is no separate REST endpoint for <code>allow_force_pushes</code> — <code>PUT</code> the full branch-protection JSON.</li>
+<li><code>refs/pull/*</code> is read-only via the REST API — you can't re-point stale PR head refs.</li>
+<li>Reopening closed PRs after force-push fails with HTTP 422 — "branch was force-pushed or recreated".</li>
+</ul>
+<hr />
+<h2 id="13-conclusion">13. Conclusion</h2>
+<p>PolinRider/Contagious Interview is a sophisticated, state-sponsored supply-chain attack that exploits the trust developers place in their tools and repositories. Its fileless, blockchain-C2 second stage makes it exceptionally hard to detect with traditional antivirus. Its repository-propagation mechanism turns every infected developer into a distribution vector, creating a cascading supply-chain compromise.</p>
+<p><strong>Key takeaways:</strong></p>
+<ol type="1">
+<li><strong>Opening and trusting a repo in an editor can infect you</strong> — <code>.vscode/tasks.json</code> with <code>runOn: folderOpen</code> needs no build or run. Keep unfamiliar repos in Restricted Mode.</li>
+<li><strong>Credentials must be revoked from a clean device first</strong> — the worm uses stolen tokens to re-push.</li>
+<li><strong>All branches and history must be cleaned</strong> — the payload hides in amended commits that keep their old author, date and message.</li>
+<li><strong>Dependabot branches are high-risk</strong> — the attacker specifically targets them.</li>
+<li><strong>Token-based pushes don't look like logins</strong> — check token use and push events, not just sign-ins.</li>
+<li><strong>Verification must be exhaustive</strong> — scan every blob in every commit across every branch, not just HEAD.</li>
+</ol>
+<hr />
+<h2 id="14-references">14. References</h2>
+<ul>
+<li><strong>Government advisory:</strong> FBI, DoD DC3, Japan NPA/NCO, Australia ASD ACSC, Germany BND/BfV, "North Korean 'WaterPlum,' commonly referred to as 'Contagious Interview'…" (Sep 18, 2026) — <a href="https://www.ic3.gov/CSA/2026/260918.pdf">https://www.ic3.gov/CSA/2026/260918.pdf</a>, DC3 bulletin <a href="https://content.govdelivery.com/accounts/USDODDC3/bulletins/42b69c9">https://content.govdelivery.com/accounts/USDODDC3/bulletins/42b69c9</a></li>
+<li><strong>MITRE ATT&amp;CK:</strong> G1052 — <a href="https://attack.mitre.org/groups/G1052/">https://attack.mitre.org/groups/G1052/</a></li>
+<li><strong>Joint advisory coverage:</strong> Forbes — <a href="https://www.forbes.com/sites/boazsobrado/2026/09/19/north-korea-shock-fake-job-interviews-drain-107m-from-7000-wallets/">https://www.forbes.com/sites/boazsobrado/2026/09/19/north-korea-shock-fake-job-interviews-drain-107m-from-7000-wallets/</a></li>
+<li><strong>Vendor analyses:</strong>
+<ul>
+<li>Abnormal — <a href="https://abnormal.ai/blog/polinrider-fake-coding-assignments">https://abnormal.ai/blog/polinrider-fake-coding-assignments</a></li>
+<li>StepSecurity — <a href="https://www.stepsecurity.io/blog/polinrider-malware-open-source-pull-requests">https://www.stepsecurity.io/blog/polinrider-malware-open-source-pull-requests</a></li>
+<li>Cloud Security Alliance — <a href="https://labs.cloudsecurityalliance.org/research/csa-research-note-polinrider-github-repo-poisoning-20261129/">https://labs.cloudsecurityalliance.org/research/csa-research-note-polinrider-github-repo-poisoning-20261129/</a></li>
+<li>OpenSourceMalware cleanup guide — <a href="https://opensourcemalware.com/blog/developer-guide-getting-over-polinrider">https://opensourcemalware.com/blog/developer-guide-getting-over-polinrider</a></li>
+<li>OpenSourceMalware, ecosystem spread — <a href="https://opensourcemalware.com/blog/polinrider-jumps-the-fence">https://opensourcemalware.com/blog/polinrider-jumps-the-fence</a></li>
+<li>Socket, GitHub and Packagist spread — <a href="https://socket.dev/blog/polinrider-github-packagist">https://socket.dev/blog/polinrider-github-packagist</a></li>
+<li>The Hacker News, 108 malicious packages and extensions — <a href="https://thehackernews.com/2026/07/north-korean-hackers-publish-108.html">https://thehackernews.com/2026/07/north-korean-hackers-publish-108.html</a></li>
+<li>SafeDep IOC list — <a href="https://safedep.io/ti/ioc/">https://safedep.io/ti/ioc/</a></li>
+</ul></li>
+<li><strong>Background on Contagious Interview:</strong>
+<ul>
+<li>Atlassian — <a href="https://www.atlassian.com/blog/bitbucket/disrupting-contagious-interview">https://www.atlassian.com/blog/bitbucket/disrupting-contagious-interview</a></li>
+<li>Palo Alto Unit 42 (2023) — <a href="https://unit42.paloaltonetworks.com/two-campaigns-by-north-korea-bad-actors-target-job-hunters/">https://unit42.paloaltonetworks.com/two-campaigns-by-north-korea-bad-actors-target-job-hunters/</a></li>
+</ul></li>
+<li><strong>Research:</strong>
+<ul>
+<li><a href="https://github.com/OpenSourceMalware/PolinRider">https://github.com/OpenSourceMalware/PolinRider</a></li>
+<li>GitHub Community discussion #188732 — <a href="https://github.com/orgs/community/discussions/188732">https://github.com/orgs/community/discussions/188732</a></li>
+<li><a href="https://casco.com/blog/the-blueprint-of-a-north-korean-attack-on-open-source">https://casco.com/blog/the-blueprint-of-a-north-korean-attack-on-open-source</a></li>
+</ul></li>
+<li><strong>Free scanner:</strong> <a href="https://github.com/jaym2026/polinrider-scanner">https://github.com/jaym2026/polinrider-scanner</a> (verify SHA-256 before running).</li>
+<li><strong>Attribution caveat:</strong> the advisory covers the Contagious Interview operation; PolinRider's link to it is a researcher assessment. Neither is a court-grade link of a single sample. Copycats exist.</li>
+</ul>
+<hr />
+<p><em>This document is defensive. It contains no live payloads and no working exploit code. IOCs are provided for detection and defense only.</em></p>
+
+</article>
+</main>
+<footer class="band"><div class="wrap">PolinRider technical analysis by Richard Okonicha. Indicators of compromise are published for detection and defense only.</div></footer>
+<script>
+{
+const steps=[
+ ["Fake coding test","sent by a “recruiter”"],
+ ["Open and trust","in VS Code, Cursor or similar"],
+ ["Loader runs","payload pulled from a blockchain"],
+ ["Steals secrets","GitHub, npm, cloud, wallets"],
+ ["Force-pushes","into every repo it can reach"],
+ ["Next developer","opens an infected repo"]
+];
+const s=document.getElementById('loopsvg');
+const css=getComputedStyle(document.documentElement);
+let anim=null;
+const draw=()=>{
+ const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+ const n=steps.length,narrow=W<620;let pts=[],out='';
+ if(!narrow){
+  const m=70,y=H*0.42,dx=(W-2*m)/(n-1);
+  pts=steps.map((_,i)=>[m+i*dx,y]);
+  const [x1]=pts[1],[x5]=pts[n-1],by=H-34;
+  out+=`<path id="route" d="M${pts[0][0]},${y} L${x5},${y} C${x5},${by} ${x5-40},${by} ${(x1+x5)/2},${by} S${x1},${by} ${x1},${y+14}" fill="none" stroke="var(--red)" stroke-width="5" stroke-linejoin="round"/>`;
+  out+=`<path d="M${x1-7},${y+26} L${x1},${y+13} L${x1+7},${y+26}" fill="none" stroke="var(--red)" stroke-width="5"/>`;
+  out+=`<text x="${(x1+x5)/2}" y="${by-12}" text-anchor="middle" font-size="14" font-weight="700" style="fill:var(--red)">repeats with every new victim</text>`;
+  pts.forEach(([x,yy],i)=>{
+   out+=`<circle cx="${x}" cy="${yy}" r="13" fill="var(--bg)" stroke="var(--ink)" stroke-width="3"/><text x="${x}" y="${yy+5}" text-anchor="middle" font-size="13" font-weight="800">${i+1}</text>`;
+   const w=dx-10;
+   out+=`<foreignObject x="${x-w/2}" y="${yy-96}" width="${w}" height="74"><div xmlns="http://www.w3.org/1999/xhtml" style="text-align:center;font:700 15px/1.2 Archivo,system-ui,sans-serif;color:var(--ink)">${steps[i][0]}<div style="font-weight:400;font-size:13px;color:var(--mute);margin-top:4px">${steps[i][1]}</div></div></foreignObject>`;
+  });
+ }else{
+  const x=46,t=30,dy=(H-70)/(n-1);
+  pts=steps.map((_,i)=>[x,t+i*dy]);
+  const yl=pts[n-1][1],y1=pts[1][1],lx=12;
+  out+=`<path id="route" d="M${x},${t} L${x},${yl} L${lx+10},${yl} Q${lx},${yl} ${lx},${yl-10} L${lx},${y1+10} Q${lx},${y1} ${lx+10},${y1} L${x-16},${y1}" fill="none" stroke="var(--red)" stroke-width="5" stroke-linejoin="round"/>`;
+  out+=`<path d="M${x-27},${y1-7} L${x-15},${y1} L${x-27},${y1+7}" fill="none" stroke="var(--red)" stroke-width="5"/>`;
+  out+=`<text x="${x+26}" y="${yl+34}" font-size="13" font-weight="700" style="fill:var(--red)">then repeats with every new victim</text>`;
+  pts.forEach(([px,py],i)=>{
+   out+=`<circle cx="${px}" cy="${py}" r="13" fill="var(--bg)" stroke="var(--ink)" stroke-width="3"/><text x="${px}" y="${py+5}" text-anchor="middle" font-size="13" font-weight="800">${i+1}</text>`;
+   out+=`<text x="${px+26}" y="${py-2}" font-size="15" font-weight="700">${steps[i][0]}</text><text x="${px+26}" y="${py+16}" font-size="13" style="fill:var(--mute)">${steps[i][1]}</text>`;
+  });
+ }
+ out+=`<circle id="tok" r="7" fill="var(--red)"/>`;
+ s.innerHTML=out;
+ const route=s.querySelector('#route'),tok=s.querySelector('#tok'),L=route.getTotalLength();
+ if(anim)cancelAnimationFrame(anim);
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const t0=performance.now();
+ const tick=now=>{const p=route.getPointAtLength(((now-t0)/9000%1)*L);tok.setAttribute('cx',p.x);tok.setAttribute('cy',p.y);anim=requestAnimationFrame(tick)};
+ if(reduce){const p=route.getPointAtLength(0);tok.setAttribute('cx',p.x);tok.setAttribute('cy',p.y)}else anim=requestAnimationFrame(tick);
+};
+const ro=new ResizeObserver(draw);ro.observe(s);
+for(const pre of document.querySelectorAll('article pre')){
+ const w=document.createElement('div');w.className='code';pre.parentNode.insertBefore(w,pre);w.appendChild(pre);
+ const b=document.createElement('button');b.className='copy';b.type='button';b.textContent='Copy';
+ b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(pre.innerText);b.textContent='Copied'}catch(e){b.textContent='Select and copy'}setTimeout(()=>{b.textContent='Copy'},1800)});
+ w.appendChild(b);
+}
+for(const t of document.querySelectorAll('article table')){
+ const w=document.createElement('div');w.className='scroll tbl';t.parentNode.insertBefore(w,t);w.appendChild(t);t.classList.add('stack');
+ const heads=[...t.querySelectorAll('thead th')].map(h=>h.textContent);
+ for(const r of t.querySelectorAll('tbody tr'))[...r.cells].forEach((c,i)=>{c.dataset.l=heads[i]||''});
+}
+}
+</script>
+</body>
+</html>
