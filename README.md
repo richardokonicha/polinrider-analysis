@@ -38,7 +38,7 @@
 
 ## 2. Attribution
 
-- **Family:** PolinRider (a.k.a. Contagious Interview / DPRK IT-worker supply-chain operation).
+- **Family:** PolinRider, a developer-targeting worm assessed as a sub-cluster of North Korea's Contagious Interview operation.
 - **Operation:** a joint government advisory — **FBI + DoD DC3 (US), Japan NPA/NCO, Australia ASD ACSC, Germany BND/BfV** (Sep 18, 2026) — names the actor **"WaterPlum" / Contagious Interview** and assesses it operates under the **313 General Bureau of the Munitions Industry Department** ([DC3 advisory](https://content.govdelivery.com/accounts/USDODDC3/bulletins/42b69c9)).
 - **MITRE ATT&CK:** [G1052 — Contagious Interview](https://attack.mitre.org/groups/G1052/) (aliases include DeceptiveDevelopment, DEV#POPPER, PurpleBravo).
 - **PolinRider's link to it:** the advisory does not name PolinRider. The link comes from security researchers, who assess PolinRider as a Contagious Interview sub-cluster based on its delivery (fake coding assignments) and tooling — its loader is a new variant of BeaverTail, the operation's known JavaScript malware ([Abnormal](https://abnormal.ai/blog/polinrider-fake-coding-assignments), [Socket](https://socket.dev/blog/polinrider-github-packagist), [OpenSourceMalware](https://github.com/OpenSourceMalware/PolinRider)).
