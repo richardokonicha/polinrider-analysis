@@ -92,18 +92,19 @@ footer{color:var(--mute);font-size:14px;border-top:10px solid var(--ink)}
 <main class="band">
 <article>
 <h2 id="1-executive-summary">1. Executive Summary</h2>
-<p><strong>PolinRider</strong> (a malware cluster that security researchers tie to North Korea's "Contagious Interview" operation) is a <strong>credential-stealing worm with a fileless, blockchain-C2 second stage</strong> that targets software developers. It is delivered through fake job-interview coding tests and malicious npm packages, and it <strong>propagates by force-pushing itself into every GitHub repository the victim can access</strong> — amending each branch's newest commit while keeping its author, date and message, so the injection looks old and benign.</p>
+<p><strong>PolinRider</strong> (a malware cluster that security researchers group with the "Contagious Interview" campaign; see <a href="#2-attribution">Attribution</a>) is a <strong>credential-stealing worm with a fileless, blockchain-C2 second stage</strong> that targets software developers. It is delivered through fake job-interview coding tests and malicious npm packages, and it <strong>propagates by force-pushing itself into every GitHub repository the victim can access</strong> — amending each branch's newest commit while keeping its author, date and message, so the injection looks old and benign.</p>
 <p><strong>You do not need to build or run the code to be infected.</strong> Cloning alone runs nothing, but <em>opening</em> an infected repository in a VS Code–family editor and trusting the workspace ("Yes, I trust the authors") is enough to trigger execution through an auto-run task.</p>
-<p><strong>Impact:</strong> a joint government advisory on the wider Contagious Interview operation reports at least 30,000 infected devices in 100+ countries, 7,000+ crypto wallets drained or their credentials stolen, at least ¥1.7B (~$10.7M) moved, and Japan's first dismantled North Korean "laptop farm" (<a href="https://content.govdelivery.com/accounts/USDODDC3/bulletins/42b69c9">DC3 advisory</a>, <a href="https://www.forbes.com/sites/boazsobrado/2026/09/19/north-korea-shock-fake-job-interviews-drain-107m-from-7000-wallets/">Forbes</a>). For PolinRider specifically, researchers count more than 7,600 poisoned GitHub repositories (<a href="https://labs.cloudsecurityalliance.org/research/csa-research-note-polinrider-github-repo-poisoning-20261129/">CSA</a>), and the campaign has spread from npm to Go, Packagist and PyPI (<a href="https://opensourcemalware.com/blog/polinrider-jumps-the-fence">OpenSourceMalware</a>). In one case study (see §8.4), 95+ repositories were compromised from a single victim's GitHub account.</p>
+<p><strong>Impact:</strong> a joint advisory from several governments on the wider Contagious Interview campaign reports at least 30,000 infected devices in 100+ countries, 7,000+ crypto wallets drained or their credentials stolen, at least ¥1.7B (~$10.7M) moved, and the first "laptop farm" dismantled in Japan (<a href="https://content.govdelivery.com/accounts/USDODDC3/bulletins/42b69c9">DC3 advisory</a>, <a href="https://www.forbes.com/sites/boazsobrado/2026/09/19/north-korea-shock-fake-job-interviews-drain-107m-from-7000-wallets/">Forbes</a>). For PolinRider specifically, researchers count more than 7,600 poisoned GitHub repositories (<a href="https://labs.cloudsecurityalliance.org/research/csa-research-note-polinrider-github-repo-poisoning-20261129/">CSA</a>), and the campaign has spread from npm to Go, Packagist and PyPI (<a href="https://opensourcemalware.com/blog/polinrider-jumps-the-fence">OpenSourceMalware</a>). In one case study (see §8.4), 95+ repositories were compromised from a single victim's GitHub account.</p>
 <hr />
 <h2 id="2-attribution">2. Attribution</h2>
 <ul>
-<li><strong>Family:</strong> PolinRider, a developer-targeting worm assessed as a sub-cluster of North Korea's Contagious Interview operation.</li>
-<li><strong>Operation:</strong> a joint government advisory — <strong>FBI + DoD DC3 (US), Japan NPA/NCO, Australia ASD ACSC, Germany BND/BfV</strong> (Sep 18, 2026) — names the actor <strong>"WaterPlum" / Contagious Interview</strong> and assesses it operates under the <strong>313 General Bureau of the Munitions Industry Department</strong> (<a href="https://content.govdelivery.com/accounts/USDODDC3/bulletins/42b69c9">DC3 advisory</a>).</li>
+<li><strong>Family:</strong> PolinRider, a developer-targeting worm that security vendors group with the Contagious Interview campaign.</li>
+<li><strong>How to read this section:</strong> it reports what governments and security vendors have said. This article does not make or independently verify any attribution to a country.</li>
+<li><strong>Operation:</strong> a joint government advisory — <strong>FBI + DoD DC3 (US), Japan NPA/NCO, Australia ASD ACSC, Germany BND/BfV</strong> (Sep 18, 2026) — names the actor <strong>"WaterPlum" / Contagious Interview</strong> and, in its own assessment, attributes it to North Korea (<a href="https://content.govdelivery.com/accounts/USDODDC3/bulletins/42b69c9">DC3 advisory</a>).</li>
 <li><strong>MITRE ATT&amp;CK:</strong> <a href="https://attack.mitre.org/groups/G1052/">G1052 — Contagious Interview</a> (aliases include DeceptiveDevelopment, DEV#POPPER, PurpleBravo).</li>
 <li><strong>PolinRider's link to it:</strong> the advisory does not name PolinRider. The link comes from security researchers, who assess PolinRider as a Contagious Interview sub-cluster based on its delivery (fake coding assignments) and tooling — its loader is a new variant of BeaverTail, the operation's known JavaScript malware (<a href="https://abnormal.ai/blog/polinrider-fake-coding-assignments">Abnormal</a>, <a href="https://socket.dev/blog/polinrider-github-packagist">Socket</a>, <a href="https://github.com/OpenSourceMalware/PolinRider">OpenSourceMalware</a>).</li>
 <li><strong>Industry response:</strong> Atlassian reports working with industry peers to track and disrupt Contagious Interview activity on its platforms (<a href="https://www.atlassian.com/blog/bitbucket/disrupting-contagious-interview">Atlassian</a>). Palo Alto Unit 42 first documented the job-interview lure in 2023, tracking it as CL-STA-0240 (<a href="https://unit42.paloaltonetworks.com/two-campaigns-by-north-korea-bad-actors-target-job-hunters/">Unit 42</a>).</li>
-<li><strong>Caveat:</strong> this is a government/intelligence assessment of the operation plus vendor assessment of the PolinRider cluster — not a public court-grade link of a single sample to a DPRK server. The code is public, so copycats exist.</li>
+<li><strong>Caveat:</strong> these are assessments by the parties cited, not established fact. No public evidence ties a specific PolinRider sample to a specific state, and the code is public, so copycats exist. The technical analysis below stands on its own whoever is behind it.</li>
 </ul>
 <hr />
 <h2 id="3-how-it-infects-machines">3. How It Infects Machines</h2>
@@ -375,7 +376,7 @@ footer{color:var(--mute);font-size:14px;border-top:10px solid var(--ink)}
 <li>At least 30,000 infected devices in 100+ countries (roughly December 2025 – July 2026)</li>
 <li>7,000+ crypto wallets drained or their credentials stolen</li>
 <li>At least ¥1.7B (~$10.7M) moved</li>
-<li>Japan's first dismantled North Korean "laptop farm"</li>
+<li>The first "laptop farm" dismantled in Japan</li>
 </ul>
 <p>PolinRider-specific: more than 7,600 poisoned GitHub repositories (<a href="https://labs.cloudsecurityalliance.org/research/csa-research-note-polinrider-github-repo-poisoning-20261129/">CSA</a>), with confirmed compromises spreading from npm into Go, Packagist and PyPI (<a href="https://opensourcemalware.com/blog/polinrider-jumps-the-fence">OpenSourceMalware</a>).</p>
 <p><strong>Case study (single affected account):</strong> 95+ repositories were compromised across 8 owners/orgs, including one org where 34 repos were infected.</p>
@@ -579,7 +580,7 @@ gh api &#39;repos/&lt;owner&gt;/&lt;repo&gt;/branches?per_page=100&#39; --pagina
 <li><strong>Verify</strong> (§11), then notify fork owners (deleting a repo does <strong>not</strong> delete forks).</li>
 </ol>
 <h3 id="ai-agent-copy-paste-checklist">AI-Agent Copy-Paste Checklist</h3>
-<pre><code>You are cleaning a machine + GitHub account infected with PolinRider (Contagious Interview DPRK malware).
+<pre><code>You are cleaning a machine + GitHub account infected with PolinRider malware.
 Work in this order. Do NOT delete anything until the &quot;DESTRUCTIVE&quot; steps are explicitly confirmed.
 
 PHASE 0 — Safety
@@ -659,7 +660,7 @@ DESTRUCTIVE — only after user confirms:
 </ul>
 <hr />
 <h2 id="13-conclusion">13. Conclusion</h2>
-<p>PolinRider, assessed as part of North Korea's Contagious Interview operation, is a sophisticated supply-chain attack that exploits the trust developers place in their tools and repositories. Its fileless, blockchain-C2 second stage makes it exceptionally hard to detect with traditional antivirus. Its repository-propagation mechanism turns every infected developer into a distribution vector, creating a cascading supply-chain compromise.</p>
+<p>PolinRider is a sophisticated supply-chain attack that exploits the trust developers place in their tools and repositories. Its fileless, blockchain-C2 second stage makes it exceptionally hard to detect with traditional antivirus. Its repository-propagation mechanism turns every infected developer into a distribution vector, creating a cascading supply-chain compromise.</p>
 <p><strong>Key takeaways:</strong></p>
 <ol type="1">
 <li><strong>Opening and trusting a repo in an editor can infect you</strong> — <code>.vscode/tasks.json</code> with <code>runOn: folderOpen</code> needs no build or run. Keep unfamiliar repos in Restricted Mode.</li>
