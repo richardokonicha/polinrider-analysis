@@ -30,7 +30,7 @@
 
 **PolinRider** (a malware cluster that security researchers group with the "Contagious Interview" campaign; see [Attribution](#2-attribution)) is a **credential-stealing worm with a fileless, blockchain-C2 second stage** that targets software developers. It is delivered through fake job-interview coding tests and malicious npm packages, and it **propagates by force-pushing itself into every GitHub repository the victim can access** — amending each branch's newest commit while keeping its author, date and message, so the injection looks old and benign.
 
-![The infection loop: a fake coding test leads the developer to open and trust the repo; the loader runs and pulls its payload from a blockchain; it steals tokens and keys; it amends and force-pushes every repo the victim can write to; the next developer opens one of those repos and the loop repeats.](docs/img/loop.png)
+![The infection loop: a fake coding test leads the developer to open and trust the repo; the loader runs and pulls its payload from a blockchain; it steals tokens and keys; it amends and force-pushes every repo the victim can write to; the next developer opens one of those repos and the loop repeats.](docs/img/loop-narrow.png)
 
 **You do not need to build or run the code to be infected.** Cloning alone runs nothing, but *opening* an infected repository in a VS Code–family editor and trusting the workspace ("Yes, I trust the authors") is enough to trigger execution through an auto-run task.
 
@@ -150,7 +150,7 @@ The malware may replace or wrap the `node` binary itself. Official nodejs.org ma
 | **Duplicate `export default config;`** | The config file has two `export default config;` lines (malware appends its own). |
 | **`createRequire` import (weak signal)** | A `createRequire(...)` import added at the top of a config file that wasn't there before. This is a legitimate ESM pattern, so it only counts alongside other markers. |
 
-![A config file that looks normal in the editor. Line 8, export default config, is followed by more than 280 spaces that run past the right edge of the window, and then the obfuscated loader. The file grows from about 150 bytes to over 5,000.](docs/img/hidden.png)
+![A config file that looks normal in the editor. Line 8, export default config, is followed by more than 280 spaces that run past the right edge of the window, and then the obfuscated loader. The file grows from about 150 bytes to over 5,000.](docs/img/hidden-narrow.png)
 
 ### 6.2 Code Obfuscation
 
@@ -198,7 +198,7 @@ Everything listed in [§4.2](#42-repository-artifacts): the folder-open task, th
 
 Rather than adding a new commit, the malware **amends the newest commit** on each branch: it reuses that commit's author, email, date and message (a recovered Windows dropper even sets the system clock to the old date), adds the payload, and force-pushes ([OpenSourceMalware](https://github.com/OpenSourceMalware/PolinRider)). `git log` looks unchanged — same author, same date, same message — but the commit's contents and SHA are different.
 
-![Before and after: the newest commit keeps its author, date and message, but its hash changes and the worm has modified package.json and a config file and added a VS Code task and a fake font. It is force-pushed over the original. It still shows in GitHub force-push activity, git reflog, and a diverged local clone.](docs/img/amend.png)
+![Before and after: the newest commit keeps its author, date and message, but its hash changes and the worm has modified package.json and a config file and added a VS Code task and a fake font. It is force-pushed over the original. It still shows in GitHub force-push activity, git reflog, and a diverged local clone.](docs/img/amend-narrow.png)
 
 **How to spot it anyway:**
 - A repository's **Activity** view on GitHub (filter by force pushes) shows when branches were force-pushed, even if the commits look old.
@@ -257,7 +257,7 @@ PolinRider-specific: more than 7,600 poisoned GitHub repositories ([CSA](https:/
 Infected machine → reads attacker data from a public blockchain → decrypts with XOR key → eval() in memory
 ```
 
-![The command channel. The small loader on disk reads a transaction from a public blockchain such as TRON, BSC, Aptos or Ethereum. In memory only, it decrypts the data with an XOR key and runs it with eval; the real payload then steals and spreads, and never touches disk.](docs/img/c2.png)
+![The command channel. The small loader on disk reads a transaction from a public blockchain such as TRON, BSC, Aptos or Ethereum. In memory only, it decrypts the data with an XOR key and runs it with eval; the real payload then steals and spreads, and never touches disk.](docs/img/c2-narrow.png)
 
 - **TRON:** `api.trongrid.io` — commands stored as blockchain transactions, censorship-resistant
 - **BSC:** `bsc-dataseed.binance.org`, `bsc-rpc.publicnode.com` — listed in the loader's RPC fallbacks
@@ -477,7 +477,7 @@ Also open each repository's **Activity** view (filter by force pushes) to see re
 
 > **Golden rule:** new credentials typed on an infected machine get stolen. Do steps 2–3 from a **different, clean device**.
 
-![The cleanup order. 1, contain, on the infected machine. 2, cut off GitHub, and 3, rotate every secret, from a different clean device. 4, clean or reinstall the infected machine. 5, clean every repo across all branches and history, and 6, verify, from the clean device. Golden rule: credentials typed on the infected machine are stolen too.](docs/img/fix.png)
+![The cleanup order. 1, contain, on the infected machine. 2, cut off GitHub, and 3, rotate every secret, from a different clean device. 4, clean or reinstall the infected machine. 5, clean every repo across all branches and history, and 6, verify, from the clean device. Golden rule: credentials typed on the infected machine are stolen too.](docs/img/fix-narrow.png)
 
 1. **Contain the machine:** don't open, build, or run any project in VS Code / Cursor / Windsurf / Antigravity. Kill any detached `node` process matching the IOCs (or simply reboot and stay offline) — the fileless second stage keeps running and re-infecting until it is stopped, so cleaning files while it runs is not enough.
 2. **From a clean device — cut off GitHub:**
